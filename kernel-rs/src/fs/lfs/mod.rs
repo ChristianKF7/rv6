@@ -72,7 +72,9 @@ impl FileSystem for Lfs {
         if ip.deref_inner().typ == InodeType::Dir {
             return Err(());
         }
-        ip.deref_inner_mut().nlink += 1;
+        // Refuse to link if nlink (an i16) would overflow.
+        let nlink = &mut ip.deref_inner_mut().nlink;
+        *nlink = nlink.checked_add(1).ok_or(())?;
         ip.update(tx, ctx);
         drop(ip);
 
@@ -161,6 +163,10 @@ impl FileSystem for Lfs {
             let ret = f(&mut ip);
             drop(ip);
             return Ok((scopeguard::ScopeGuard::into_inner(ptr2), ret));
+        }
+        // A new directory's ".." entry would push dp's nlink (an i16) past its maximum.
+        if typ == InodeType::Dir && dp.deref_inner().nlink == i16::MAX {
+            return Err(());
         }
         let ptr2 = self.itable().alloc_inode(dp.dev, typ, tx, ctx);
         let ip = ptr2.lock(ctx);
