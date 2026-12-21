@@ -41,7 +41,7 @@ Categories:
 |---|---|---|---|---|---|
 | 1 | `kill(0)` marks an unused process as killed | Yes | Not prevented | Unused slots have pid 0; matching on pid is logic, not types. | Fixed, `3dd3cafe` |
 | 2 | No `fence.i` before returning to user space | Yes | Not prevented | Instruction cache coherence is a hardware property, invisible to any language. | Fixed, `cbf3e7db` (RISC-V only) |
-| 3 | Inode link count overflow | Yes | Partial | `nlink: i16`. Debug builds panic on overflow (denial of service instead of corruption); release builds wrap silently. The fix, `checked_add`, is idiomatic Rust. | Fixed, `cb978033` |
+| 3 | Inode link count overflow | Yes | Partial | `nlink: i16`. Debug builds panic on overflow (denial of service instead of corruption). Release builds wrap silently to a negative count, and a later `unlink` then hits `assert!(nlink >= 1)` and panics. The fix, `checked_add`, is idiomatic Rust. | Fixed, `cb978033` |
 | 4 | Boot code does not set `menvcfg.ADUE` | Yes | Not prevented | Hardware configuration. | Planned |
 | 5 | `grep` stops on long lines | Yes | Not prevented | rv6's user programs are still the C ones from xv6. | Planned |
 | 6 | Partial `writei` not logged | Yes | Not prevented | A failed copy frees the buffer without `tx.write`. The `Tx` token proves a transaction is open, not that every dirty buffer is logged. | Planned |
@@ -57,7 +57,7 @@ Bugs found in rv6 during this work, not from the paper:
 
 | # | Bug | Category | Status |
 |---|---|---|---|
-| R1 | Panic messages are never printed. The panic handler sets `panicked` before printing, and `putc_spin` spins forever once `panicked` is set. | Not prevented | Planned |
+| R1 | Panic messages are never printed. The panic handler sets `panicked` before printing, and `putc_spin` spins forever once `panicked` is set. | Not prevented | Fixed |
 
 ### Early reading
 
@@ -121,9 +121,13 @@ Bugs that need more than a usertest:
 
 ## Open questions
 
-- In release mode without the fix, `linkoverflow` hung near 32,767 links
-  instead of reporting a negative link count. The likely cause is a later
-  assertion that panicked silently because of R1. Fixing R1 first should show
-  what happened.
 - Whether to send these fixes upstream to kaist-cp/rv6, given it is no longer
   maintained.
+
+## Resolved
+
+- In release mode without the nlink fix, `linkoverflow` hung near 32,767 links
+  instead of reporting a negative link count. After fixing R1, the same kernel
+  prints `panicked at 'unlink: nlink < 1', src/fs/ufs/mod.rs:218:9`: the count
+  wrapped to negative, the test's `unlink` hit the assertion, and R1 hid the
+  message.

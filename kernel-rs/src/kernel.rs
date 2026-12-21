@@ -273,8 +273,16 @@ impl<A: Arch> Kernel<A> {
 #[panic_handler]
 fn panic_handler(info: &core::panic::PanicInfo<'_>) -> ! {
     let kernel = kernel().as_pin();
+    // Print before setting `panicked`. Once it is set, `putc_spin` spins forever,
+    // which is how other CPUs are frozen when they next print; setting it first
+    // froze this CPU too, before any of the message was printed. Print without
+    // the printer lock, since this CPU may already hold it.
+    let _ = hal()
+        .get_ref()
+        .printer()
+        .without_lock(kernel)
+        .write_fmt(format_args!("{}\n", info));
     kernel.panic();
-    kernel.write_fmt(format_args!("{}\n", info));
 
     spin_loop()
 }
