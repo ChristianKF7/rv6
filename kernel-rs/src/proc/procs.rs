@@ -402,6 +402,13 @@ impl<'id, 's> ProcsRef<'id, 's> {
     /// to user space (see usertrap() in trap.c).
     /// Returns Ok(()) on success, Err(()) on error.
     pub fn kill(&self, pid: Pid) -> Result<(), ()> {
+        // Unused process slots have pid 0. Without this check, kill(0) would mark
+        // the first unused slot as killed, and the next process allocated in that
+        // slot would be killed as soon as it started running.
+        if pid == 0 {
+            return Err(());
+        }
+
         for p in self.process_pool() {
             let mut guard = p.lock();
             if guard.deref_info().pid == pid {

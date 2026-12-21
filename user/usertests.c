@@ -816,6 +816,34 @@ killstatus(char *s)
   exit(0);
 }
 
+// test that kill(0) does not set the killed flag on an unused
+// process slot, which would kill the next process allocated there.
+void
+killzero(char *s)
+{
+  int pid, xst;
+
+  kill(0);
+
+  pid = fork();
+  if(pid < 0){
+    printf("%s: fork failed\n", s);
+    exit(1);
+  }
+  if(pid == 0){
+    exit(7);
+  }
+  if(wait(&xst) != pid){
+    printf("%s: wait wrong pid\n", s);
+    exit(1);
+  }
+  if(xst != 7){
+    printf("%s: child exited with status %d, expected 7\n", s, xst);
+    exit(1);
+  }
+  exit(0);
+}
+
 // meant to be run w/ at most two CPUs
 void
 preempt(char *s)
@@ -2824,6 +2852,7 @@ main(int argc, char *argv[])
     {mem, "mem"},
     {pipe1, "pipe1"},
     {killstatus, "killstatus"},
+    {killzero, "killzero"},
     {preempt, "preempt"},
     {exitwait, "exitwait"},
     {rmdot, "rmdot"},
