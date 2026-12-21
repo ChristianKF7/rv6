@@ -1,3 +1,29 @@
+# rv6: xv6 in Rust, with the MachCSL bug fixes
+
+This is a fork of [kaist-cp/rv6](https://github.com/kaist-cp/rv6), a port of
+MIT's xv6 teaching kernel to Rust. Upstream development stopped in 2022.
+
+In 2026 the [MachCSL paper](https://pdos.csail.mit.edu/6.1810/2026/readings/machcsl.pdf)
+(Kaashoek and Zeldovich) verified xv6 against a formal model of RISC-V and found
+a dozen bugs in it. This fork ports those fixes to rv6. It also uses each bug as
+an experiment in what Rust prevents: did rv6's type system rule the bug out, or
+does the Rust port still have it?
+
+Each fix is validated the same way: a regression test (usually the one from
+upstream xv6) that fails on the unfixed kernel, then the fix, then the new test
+and the full `usertests` suite passing. Hardware bugs that QEMU can't show are
+checked against the RISC-V spec. Races get stress tests.
+
+See [docs/machcsl.md](docs/machcsl.md) for the goals, the validation plan, and
+the table of bugs and verdicts.
+
+Building on macOS or any non-Linux host: use the `Dockerfile`:
+
+```
+docker build -t rv6-dev .
+docker run --rm -it -v "$PWD":/rv6 -w /rv6 rv6-dev make qemu
+```
+
 ## Build
 
 - Install toolchain.
