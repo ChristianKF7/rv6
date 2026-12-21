@@ -92,6 +92,13 @@ userret:
         # a0: TRAPFRAME, in user page table.
         # a1: user page table, for satp.
 
+        # RISC-V does not keep the instruction cache coherent with
+        # stores. exec() writes user code into pages that may have held
+        # another program's code, and this hart may never have run this
+        # process before, so flush the icache before returning to user
+        # space.
+        fence.i
+
         # switch to the user page table.
         csrw satp, a1
         sfence.vma zero, zero
